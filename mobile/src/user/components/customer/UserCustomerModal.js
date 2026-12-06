@@ -22,6 +22,7 @@ export default function UserCustomerModal({
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (initialCustomer) {
@@ -32,9 +33,11 @@ export default function UserCustomerModal({
       setPhone('');
     }
     setErrorMsg('');
+    setIsSubmitting(false);
   }, [initialCustomer, visible]);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (isSubmitting) return;
     setErrorMsg('');
     if (!name.trim()) {
       setErrorMsg('Customer name is required');
@@ -45,13 +48,23 @@ export default function UserCustomerModal({
       return;
     }
 
-    onSaveCustomer({
-      id: initialCustomer ? initialCustomer.id : undefined,
-      name: name.trim(),
-      phone: phone.startsWith('+91') ? phone.trim() : `+91 ${phone.trim()}`,
-    });
+    const formattedPhone = phone.trim().startsWith('+') ? phone.trim() : `+91 ${phone.trim()}`;
 
-    onClose();
+    setIsSubmitting(true);
+    try {
+      const result = await Promise.resolve(
+        onSaveCustomer({
+          id: initialCustomer ? initialCustomer.id : undefined,
+          name: name.trim(),
+          phone: formattedPhone,
+        })
+      );
+      if (result !== false && result !== null) {
+        onClose();
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -120,19 +133,15 @@ export default function UserCustomerModal({
 
             {/* Screen 7 Primary Action: Save Customer */}
             <TouchableOpacity
-              style={styles.saveBtn}
+              style={[styles.saveBtn, isSubmitting && { opacity: 0.6 }]}
               onPress={handleSubmit}
+              disabled={isSubmitting}
               activeOpacity={0.85}
             >
               <Text style={styles.saveBtnText}>
-                {initialCustomer ? 'Update Customer' : 'Save Customer'}
+                {isSubmitting ? 'Saving...' : initialCustomer ? 'Update Customer' : 'Save Customer'}
               </Text>
             </TouchableOpacity>
-
-            {/* Explicit Requirement Note (Prototype Screen 7) */}
-            <Text style={styles.requirementNote}>
-              No address field (as per requirement)
-            </Text>
           </View>
         </View>
       </KeyboardAvoidingView>

@@ -2,7 +2,10 @@ from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from django.db import transaction
 from django.shortcuts import get_object_or_404
+from decimal import Decimal
+from apps.rates.models import RateSetting
 from .models import Hen, HenImage
 from .serializers import HenSerializer, HenImageSerializer, validate_image_file
 from apps.customers.models import Customer
@@ -22,7 +25,7 @@ class CustomerHenListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         customer_id = self.kwargs.get('customer_id')
-        queryset = Hen.objects.filter(customer_id=customer_id)
+        queryset = Hen.objects.filter(customer_id=customer_id).prefetch_related('images')
         hen_type = self.request.query_params.get('type')
         if hen_type:
             queryset = queryset.filter(type=hen_type.upper())
@@ -60,7 +63,7 @@ class HenDetailView(generics.RetrieveUpdateDestroyAPIView):
         return [CanViewHen()]
 
     def perform_update(self, serializer):
-        old_instance = self.get_object()
+        old_instance = serializer.instance
         old_values = {
             'weight': str(old_instance.weight),
             'type': old_instance.type,
@@ -107,16 +110,19 @@ class HenImageUploadView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        created_images = []
         for f in files:
             validate_image_file(f)
-            img = HenImage.objects.create(hen=hen, image=f)
-            created_images.append(img)
 
-        # Set primary image if not set
-        if not hen.image and created_images:
-            hen.image = created_images[0].image
-            hen.save(update_fields=['image'])
+        created_images = []
+        with transaction.atomic():
+            for f in files:
+                img = HenImage.objects.create(hen=hen, image=f)
+                created_images.append(img)
+
+            # Set primary image if not set
+            if not hen.image and created_images:
+                hen.image = created_images[0].image
+                hen.save(update_fields=['image'])
 
         AuditLog.log(
             action='UPDATE',
@@ -154,3 +160,83 @@ class HenImageDeleteView(APIView):
             'success': True,
             'message': 'Image deleted successfully.'
         }, status=status.HTTP_200_OK)
+
+
+class CustomerBatchHenCreateView(APIView):
+    """
+    Batch-creates Marga & Margee hens for a customer with sequential hen_number (H001, H002...)
+    and strictly enforces Admin-configured RateSetting rates (ignores client-supplied rates).
+    """
+    permission_classes = [CanCreateHen]
+
+    def post(self, request, customer_id):
+        customer = get_object_or_404(Customer, id=customer_id)
+        hens_payload = request.data.get('hens')
+        if not isinstance(hens_payload, list) or not hens_payload:
+            return Response(
+                {'success': False, 'message': 'A non-empty list of hens is required.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        marga_rate = RateSetting.get_current_rate('MARGA') or Decimal('0.00')
+        margee_rate = RateSetting.get_current_rate('MARGEE') or Decimal('0.00')
+
+        validated_rows = []
+        for idx, row in enumerate(hens_payload):
+            hen_type = str(row.get('type', '')).upper()
+            if hen_type not in ('MARGA', 'MARGEE'):
+                return Response(
+                    {'success': False, 'message': f'Row {idx + 1}: invalid hen type.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            try:
+                weight = Decimal(str(row.get('weight', '0')))
+            except Exception:
+                return Response(
+                    {'success': False, 'message': f'Row {idx + 1}: invalid weight.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if weight <= Decimal('0'):
+                return Response(
+                    {'success': False, 'message': f'Row {idx + 1}: weight must be greater than 0.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            rate = marga_rate if hen_type == 'MARGA' else margee_rate
+            validated_rows.append({
+                'type': hen_type,
+                'weight': weight,
+                'rate_applied': rate,
+                'notes': str(row.get('notes', '')).strip(),
+            })
+
+        existing_count = Hen.objects.filter(customer=customer).count()
+        created_hens = []
+        with transaction.atomic():
+            for offset, row in enumerate(validated_rows, start=1):
+                seq = existing_count + offset
+                hen = Hen.objects.create(
+                    customer=customer,
+                    hen_number=f'H{seq:03d}',
+                    type=row['type'],
+                    weight=row['weight'],
+                    rate_applied=row['rate_applied'],
+                    notes=row['notes'],
+                    created_by=request.user,
+                )
+                created_hens.append(hen)
+
+        AuditLog.log(
+            action='CREATE',
+            entity_type='HenBatch',
+            entity_id=str(customer.id),
+            user=request.user,
+            new_values={'count': len(created_hens), 'customer_id': str(customer.id)},
+            request=request,
+        )
+
+        serializer = HenSerializer(created_hens, many=True, context={'request': request})
+        return Response({
+            'success': True,
+            'message': f'{len(created_hens)} hens added successfully.',
+            'data': serializer.data,
+        }, status=status.HTTP_201_CREATED)

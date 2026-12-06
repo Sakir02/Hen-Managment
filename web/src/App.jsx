@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DataProvider } from './context/DataContext';
 import Header from './components/common/Header';
@@ -24,19 +24,12 @@ function AppContent() {
   // Active navigation tab
   const [activeTab, setActiveTab] = useState('dashboard');
 
-  // Shared modal navigation between tabs on User side
-  const [userModalAction, setUserModalAction] = useState(null);
-
   // Sync default tab when portal changes
   useEffect(() => {
     if (portal === 'admin') {
-      if (!activeTab.startsWith('admin-')) {
-        setActiveTab('admin-dashboard');
-      }
+      setActiveTab((prev) => (prev.startsWith('admin-') ? prev : 'admin-dashboard'));
     } else {
-      if (activeTab.startsWith('admin-')) {
-        setActiveTab('dashboard');
-      }
+      setActiveTab((prev) => (prev.startsWith('admin-') ? 'dashboard' : prev));
     }
   }, [portal]);
 

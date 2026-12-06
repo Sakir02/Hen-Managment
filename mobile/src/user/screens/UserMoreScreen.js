@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -24,8 +24,15 @@ export default function UserMoreScreen({
 
   const menuSections = [
     {
-      title: 'FINANCIAL RECEIPTS & BILLING',
+      title: 'OPERATIONS & WORKFLOWS',
       items: [
+        {
+          id: 'tasks',
+          title: 'My Work Tasks',
+          subtitle: `${systemMetrics?.pendingTasksCount || 0} active farm & weighing tasks`,
+          icon: 'document',
+          badge: null,
+        },
         {
           id: 'payments',
           title: 'Master Payments Ledger',

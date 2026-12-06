@@ -47,7 +47,7 @@ export default function LoginScreen({ onSwitchToUser }) {
     setIsLoading(true);
     setTimeout(() => {
       setIsLoading(false);
-      login(identifier, password);
+      login(identifier, authMode === 'otp' ? otpCode : password, authMode);
     }, 400);
   };
 

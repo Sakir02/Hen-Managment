@@ -25,6 +25,7 @@ export default function UserDashboardRoute() {
       if (subScreen === 'profile') router.push('/(user)/profile');
       else if (subScreen === 'settings') router.push('/(user)/settings');
       else if (subScreen === 'payments') router.push('/(user)/payments');
+      else if (subScreen === 'tasks') router.push('/(user)/tasks');
       else if (subScreen === 'help') router.push('/(user)/help');
       else if (subScreen === 'chat') router.push('/(user)/chat');
       else router.push('/(user)/more');
@@ -33,18 +34,20 @@ export default function UserDashboardRoute() {
 
   const handleSaveCustomer = (customerData) => {
     const created = addCustomer(customerData);
+    if (!created) return false;
     setIsCustomerModalOpen(false);
-    if (created && created.id) {
+    if (created.id) {
       router.push(`/(user)/customers/${created.id}`);
     }
+    return true;
   };
 
-  const handleSaveBatchHens = (batchHens) => {
-    const targetCustId = customers[0]?.id;
-    if (targetCustId) {
-      addHensBatchToCustomer(targetCustId, batchHens);
-    }
+  const handleSaveBatchHens = (batchHens, selectedCustId) => {
+    const targetCustId = selectedCustId || customers[0]?.id;
+    if (!targetCustId) return [];
+    const created = addHensBatchToCustomer(targetCustId, batchHens);
     setIsBatchHenModalOpen(false);
+    return created;
   };
 
   return (
@@ -60,14 +63,15 @@ export default function UserDashboardRoute() {
       <UserCustomerModal
         visible={isCustomerModalOpen}
         onClose={() => setIsCustomerModalOpen(false)}
-        onSave={handleSaveCustomer}
+        onSaveCustomer={handleSaveCustomer}
       />
 
       {/* Quick Combined Batch Intake Modal */}
       <UserBatchAddHenModal
         visible={isBatchHenModalOpen}
-        customerName={customers[0]?.name || 'Rahul Patel'}
-        standardRates={rates}
+        customers={customers}
+        customerName={customers[0]?.name || 'Select Customer'}
+        rates={rates}
         onClose={() => setIsBatchHenModalOpen(false)}
         onSaveBatch={handleSaveBatchHens}
       />

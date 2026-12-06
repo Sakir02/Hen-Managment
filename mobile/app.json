@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "Hen Management",
+    "slug": "mohammad-sakir",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -14,9 +14,7 @@
         {
           "microphonePermission": "Allow Hen Management to record voice messages for private User–Admin chats."
         }
-      ],
-      "expo-asset",
-      "expo-font"
+      ]
     ],
     "ios": {
       "supportsTablet": true,
@@ -47,8 +45,9 @@
     },
     "extra": {
       "eas": {
-        "projectId": "b03c3258-6e55-471f-92c6-8dfe3ec2be07"
-      }
+        "projectId": "5c6866fc-7ea1-4d9a-87ef-c1d6bad0eb16"
+      },
+      "router": {}
     }
   }
 }

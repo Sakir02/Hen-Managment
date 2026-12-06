@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -182,6 +182,17 @@ export default function DashboardScreen({
         >
           <Icon2D name="rates" size={16} color={tokens.colors.primary} />
           <Text style={styles.quickActionText}>Mandi Rates</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.quickActionBtn}
+          onPress={() => onNavigateTab('more', 'tasks')}
+          activeOpacity={0.8}
+        >
+          <Icon2D name="document" size={16} color={tokens.colors.primary} />
+          <Text style={styles.quickActionText}>
+            Tasks ({systemMetrics?.pendingTasksCount || 0})
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity

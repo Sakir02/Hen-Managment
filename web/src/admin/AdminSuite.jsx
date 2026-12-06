@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { useData } from '../context/DataContext';
 
 // Admin Pages
@@ -22,6 +22,7 @@ export default function AdminSuite({ activeTab, setActiveTab }) {
     rates,
     updateStandardRates,
     addStaffUser,
+    updateStaffUser,
     toggleStaffStatus,
     updateRolePermissions,
     updateFieldRule
@@ -124,7 +125,11 @@ export default function AdminSuite({ activeTab, setActiveTab }) {
         roles={adminData.roles}
         editingUser={editingUser}
         onSave={(userData) => {
-          addStaffUser(userData);
+          if (editingUser) {
+            updateStaffUser(editingUser.id, userData);
+          } else {
+            addStaffUser(userData);
+          }
           setIsUserModalOpen(false);
         }}
       />

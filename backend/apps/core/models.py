@@ -2,12 +2,21 @@ import uuid
 from django.db import models
 from django.utils import timezone
 
+
+class SoftDeleteQuerySet(models.QuerySet):
+    def delete(self):
+        return super().update(is_deleted=True, updated_at=timezone.now())
+
+    def hard_delete(self):
+        return super().delete()
+
+
 class SoftDeleteManager(models.Manager):
     def get_queryset(self):
-        return super().get_queryset().filter(is_deleted=False)
+        return SoftDeleteQuerySet(self.model, using=self._db).filter(is_deleted=False)
 
     def all_with_deleted(self):
-        return super().get_queryset()
+        return SoftDeleteQuerySet(self.model, using=self._db)
 
 class BaseModel(models.Model):
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)

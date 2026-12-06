@@ -2,7 +2,7 @@ from django.db import models
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin, BaseUserManager
 from django.utils import timezone
 from datetime import timedelta
-import random
+import secrets
 
 class CustomUserManager(BaseUserManager):
     def create_user(self, email, password=None, **extra_fields):
@@ -75,12 +75,20 @@ class OTP(models.Model):
         db_table = 'auth_otps'
         ordering = ['-created_at']
 
+    MAX_ATTEMPTS = 5
+
     def is_valid(self):
-        return not self.is_used and timezone.now() <= self.expires_at
+        return (
+            not self.is_used
+            and self.attempts < self.MAX_ATTEMPTS
+            and timezone.now() <= self.expires_at
+        )
 
     @classmethod
     def generate(cls, target, purpose='LOGIN', expiry_minutes=10):
-        code = f"{random.randint(100000, 999999)}"
+        # Invalidate previous unused OTPs for the same target & purpose
+        cls.objects.filter(target=target, purpose=purpose, is_used=False).update(is_used=True)
+        code = f"{secrets.randbelow(900000) + 100000}"
         return cls.objects.create(
             target=target,
             otp_code=code,

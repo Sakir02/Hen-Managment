@@ -5,8 +5,6 @@ from apps.core.models import UUIDBaseModel
 class Customer(UUIDBaseModel):
     name = models.CharField(max_length=200, db_index=True)
     phone = models.CharField(max_length=20, db_index=True)
-    address = models.TextField(blank=True)
-    photo = models.ImageField(upload_to='customers/photos/', null=True, blank=True)
     notes = models.TextField(blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

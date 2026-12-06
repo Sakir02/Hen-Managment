@@ -1,5 +1,5 @@
-﻿import React, { createContext, useContext, useState, useMemo } from 'react';
-import { initialCustomers, initialRates, enterpriseMetrics } from '../data/mockData';
+import React, { createContext, useContext, useState, useMemo } from 'react';
+import { initialCustomers, initialRates } from '../data/mockData';
 import { initialAdminData } from '../admin/data/initialAdminData';
 import { useAuth } from './AuthContext';
 
@@ -15,10 +15,20 @@ export function DataProvider({ children }) {
 
   // ---------------- CUSTOMER OPERATIONS ----------------
   const addCustomer = (customerData) => {
+    const cleanPhone = (customerData.phone || '').trim();
+    const phoneDigits = cleanPhone.replace(/\D/g, '');
+    const duplicate = customers.find(
+      c => phoneDigits && (c.phone || '').replace(/\D/g, '') === phoneDigits
+    );
+    if (duplicate) {
+      showToast(`Customer with phone ${cleanPhone} already exists (${duplicate.name}).`, 'warning');
+      return null;
+    }
+
     const newCust = {
       id: `cust-${Date.now().toString().slice(-4)}`,
       name: customerData.name.trim(),
-      phone: customerData.phone.startsWith('+91') ? customerData.phone.trim() : `+91 ${customerData.phone.trim()}`,
+      phone: cleanPhone.startsWith('+91') ? cleanPhone : `+91 ${cleanPhone}`,
       totalHens: 0,
       totalBilled: 0,
       paidAmount: 0,
@@ -133,6 +143,12 @@ export function DataProvider({ children }) {
 
   // ---------------- RATE OPERATIONS (ADMIN GUARD) ----------------
   const updateStandardRates = ({ marga, margee, reason }) => {
+    const role = (currentUser?.role || '').toLowerCase();
+    if (!currentUser || !role.includes('admin')) {
+      showToast('Unauthorized: Only Admin can update standard Mandi rates.', 'error');
+      return false;
+    }
+
     const nextMarga = parseFloat(marga) || rates.MARGA;
     const nextMargee = parseFloat(margee) || rates.MARGEE;
 
@@ -214,6 +230,27 @@ export function DataProvider({ children }) {
 
     showToast(`Staff member "${newUser.name}" added successfully!`);
     return newUser;
+  };
+
+  const updateStaffUser = (userId, userData) => {
+    setAdminData(prev => ({
+      ...prev,
+      users: prev.users.map(u => {
+        if (u.id === userId) {
+          return {
+            ...u,
+            name: userData.name ?? u.name,
+            email: userData.email ?? u.email,
+            phone: userData.phone ?? u.phone,
+            role: userData.role ?? u.role,
+            status: userData.status ?? u.status,
+            avatar: (userData.name || u.name).split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase(),
+          };
+        }
+        return u;
+      }),
+    }));
+    showToast(`Staff member "${userData.name}" updated successfully!`);
   };
 
   const toggleStaffStatus = (userId) => {
@@ -329,6 +366,7 @@ export function DataProvider({ children }) {
         addPayment,
         updateStandardRates,
         addStaffUser,
+        updateStaffUser,
         toggleStaffStatus,
         updateRolePermissions,
         updateFieldRule

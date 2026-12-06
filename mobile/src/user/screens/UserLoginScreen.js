@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -45,7 +45,7 @@ export default function UserLoginScreen({ onSwitchToAdmin }) {
 
     setIsLoading(true);
     setTimeout(() => {
-      login(phone, password);
+      login(phone, authMode === 'otp' ? otpCode : password, authMode);
       setIsLoading(false);
     }, 400);
   };

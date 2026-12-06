@@ -22,13 +22,12 @@ export default function PaymentModal({
   onClose,
   onSavePayment
 }) {
-  if (!customer || !financials) return null;
-
   const [amountStr, setAmountStr] = useState('');
   const [paymentDate, setPaymentDate] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('UPI / QR'); // 'Cash' | 'UPI / QR' | 'Bank Transfer' | 'Cheque'
   const [notes, setNotes] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (visible) {
@@ -37,8 +36,11 @@ export default function PaymentModal({
       setErrorMsg('');
       setPaymentDate(new Date().toISOString().split('T')[0]);
       setPaymentMethod('UPI / QR');
+      setIsSubmitting(false);
     }
   }, [visible]);
+
+  if (!customer || !financials) return null;
 
   const enteredAmount = parseFloat(amountStr) || 0;
   const remainingAfterPayment = Math.max(0, Math.round((financials.payableAmount - enteredAmount) * 100) / 100);
@@ -54,7 +56,8 @@ export default function PaymentModal({
     setErrorMsg('');
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (isSubmitting) return;
     setErrorMsg('');
 
     if (enteredAmount <= 0) {
@@ -67,14 +70,27 @@ export default function PaymentModal({
       return;
     }
 
-    onSavePayment(customer.id, {
-      amount: enteredAmount,
-      date: paymentDate || new Date().toISOString().split('T')[0],
-      method: paymentMethod,
-      notes: notes.trim()
-    });
+    if (!paymentDate.trim()) {
+      setErrorMsg('Please enter a valid payment date');
+      return;
+    }
 
-    onClose();
+    setIsSubmitting(true);
+    try {
+      const ok = await Promise.resolve(
+        onSavePayment(customer.id, {
+          amount: enteredAmount,
+          date: paymentDate.trim(),
+          method: paymentMethod,
+          notes: notes.trim()
+        })
+      );
+      if (ok !== false) {
+        onClose();
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const methods = ['UPI / QR', 'Cash', 'Bank Transfer', 'Cheque'];

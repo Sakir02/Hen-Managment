@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -31,9 +31,10 @@ const initialMessages = [
   { id: 'm2', text: 'Please confirm today’s Marga and Margee standard rates.', sender: 'me', time: '10:26 AM', type: 'text' },
   { id: 'm3', text: 'Rates are updated. You can continue entering hens on the customer ledger.', sender: 'other', time: '10:27 AM', type: 'text' },
 ];
-export default function OneToOneChatScreen({ mode = 'user', currentUser, onBack }) {
+export default function OneToOneChatScreen({ mode = 'user', currentUser: propUser, onBack }) {
   const isAdmin = mode === 'admin';
-  const { staffUsers } = useAdminData();
+  const { staffUsers, currentUser: ctxUser, getChatMessages, sendChatMessage } = useAdminData();
+  const activeUser = propUser || ctxUser;
 
   // Contacts for Admin mode
   const adminContacts = staffUsers && staffUsers.length > 0
@@ -42,28 +43,36 @@ export default function OneToOneChatScreen({ mode = 'user', currentUser, onBack 
       name: u.name,
       role: u.role,
       initials: u.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase(),
-      unread: u.id === 'usr-1' ? 2 : 0,
-      preview: u.id === 'usr-1' ? 'Payment entry is updated.' : 'Ready for daily batch intake.',
+      unread: 0,
+      preview: getChatMessages(u.id).slice(-1)[0]?.text || 'Voice note / Ready for updates.',
     }))
     : [
-      { id: 'u1', name: 'Vikram Singh', role: 'Field Operator', initials: 'VS', unread: 2, preview: 'Payment entry is updated.' },
-      { id: 'u2', name: 'Amit Patel', role: 'Field Operator', initials: 'AP', unread: 0, preview: 'Thank you for the update.' },
-      { id: 'u3', name: 'Rahul Parmar', role: 'Field Operator', initials: 'RP', unread: 1, preview: 'Please check today’s mandi rates.' },
+      { id: 'usr-1', name: 'Rahul Kumar', role: 'Field Operator', initials: 'RK', unread: 0, preview: 'Ready for daily batch intake.' },
     ];
 
   const [selectedContact, setSelectedContact] = useState(null);
   const [draft, setDraft] = useState('');
-  const [messagesByContact, setMessagesByContact] = useState({});
-  const [messages, setMessages] = useState(initialMessages);
   const [activePlayingId, setActivePlayingId] = useState(null);
 
   // Audio Recorder hook from expo-audio (SDK 57)
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(audioRecorder, 250);
   const audioPlayerRef = useRef(null);
+  const isRecordingRef = useRef(false);
+
+  useEffect(() => {
+    isRecordingRef.current = Boolean(recorderState.isRecording);
+  }, [recorderState.isRecording]);
 
   useEffect(() => {
     return () => {
+      if (isRecordingRef.current) {
+        try {
+          audioRecorder.stop();
+        } catch (e) {
+          // Ignore unmount stop errors
+        }
+      }
       if (audioPlayerRef.current) {
         audioPlayerRef.current.release();
         audioPlayerRef.current = null;
@@ -72,10 +81,8 @@ export default function OneToOneChatScreen({ mode = 'user', currentUser, onBack 
   }, []);
 
   const activeContact = isAdmin ? selectedContact : { name: 'Hen Management Admin', role: 'Authorized Supervisor', initials: 'JV' };
-
-  const currentMessages = isAdmin
-    ? (selectedContact ? messagesByContact[selectedContact.id] || initialMessages : [])
-    : messages;
+  const threadKey = isAdmin ? (selectedContact?.id || 'default') : (activeUser?.id || 'usr-1');
+  const currentMessages = isAdmin && !selectedContact ? [] : getChatMessages(threadKey);
 
   const sendMessage = () => {
     const trimmed = draft.trim();
@@ -85,25 +92,20 @@ export default function OneToOneChatScreen({ mode = 'user', currentUser, onBack 
       id: `text-${Date.now()}`,
       text: trimmed,
       sender: 'me',
+      senderName: activeUser?.name || (isAdmin ? 'Admin' : 'Operator'),
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       type: 'text',
     };
 
-    if (isAdmin && selectedContact) {
-      setMessagesByContact((previous) => ({
-        ...previous,
-        [selectedContact.id]: [...(previous[selectedContact.id] || initialMessages), message],
-      }));
-    } else {
-      setMessages((previous) => [...previous, message]);
-    }
+    sendChatMessage(threadKey, message);
     setDraft('');
   };
 
   const toggleAudioRecording = async () => {
     try {
       if (recorderState.isRecording) {
-        const uri = await audioRecorder.stop();
+        await audioRecorder.stop();
+        const uri = audioRecorder.uri;
         if (!uri) {
           Alert.alert('Recording Failed', 'No audio was captured. Please try recording again.');
           return;
@@ -113,20 +115,14 @@ export default function OneToOneChatScreen({ mode = 'user', currentUser, onBack 
         const message = {
           id: `audio-${Date.now()}`,
           sender: 'me',
+          senderName: activeUser?.name || (isAdmin ? 'Admin' : 'Operator'),
           time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           type: 'audio',
           audioUri: uri,
           duration: formattedDuration,
         };
 
-        if (isAdmin && selectedContact) {
-          setMessagesByContact((previous) => ({
-            ...previous,
-            [selectedContact.id]: [...(previous[selectedContact.id] || initialMessages), message],
-          }));
-        } else {
-          setMessages((previous) => [...previous, message]);
-        }
+        sendChatMessage(threadKey, message);
       } else {
         if (!AudioModule || !AudioModule.requestRecordingPermissionsAsync) {
           Alert.alert('Audio Unavailable', 'Audio recording is not supported in this runtime.');

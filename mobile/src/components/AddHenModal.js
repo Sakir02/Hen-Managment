@@ -19,42 +19,18 @@ import * as ImagePicker from 'expo-image-picker';
 import { tokens } from '../styles/tokens';
 import { formatCurrency } from '../utils/calculations';
 
-export default function AddHenModal({ visible, rates, onClose, onSaveHen }) {
+export default function AddHenModal({ visible, rates, existingHenNumbers = [], onClose, onSaveHen }) {
   const [henNumber, setHenNumber] = useState('');
   const [type, setType] = useState('MARGA');
   const [weightStr, setWeightStr] = useState('');
   const [images, setImages] = useState([]);
   const [notes, setNotes] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const activeRate = type === 'MARGA' ? rates.MARGA : rates.MARGEE;
   const weight = parseFloat(weightStr) || 0;
   const estimatedCost = Math.round(weight * activeRate * 100) / 100;
-
-  // Pick multiple images from library
-  const handlePickImages = async () => {
-    try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        Alert.alert('Permission Required', 'Camera roll access is needed to upload hen photos.');
-        return;
-      }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsMultipleSelection: true,
-        selectionLimit: 5,
-        quality: 0.8,
-      });
-
-      if (!result.canceled && result.assets) {
-        const newUris = result.assets.map(a => a.uri);
-        setImages([...images, ...newUris]);
-      }
-    } catch (err) {
-      console.log('Error picking images:', err);
-    }
-  };
 
   // Take photo with camera
   const handleTakePhoto = async () => {
@@ -81,9 +57,15 @@ export default function AddHenModal({ visible, rates, onClose, onSaveHen }) {
     setImages(images.filter((_, i) => i !== index));
   };
 
-  const handleSubmit = () => {
-    if (!henNumber.trim()) {
+  const handleSubmit = async () => {
+    if (isSubmitting) return;
+    const trimmedNumber = henNumber.trim().toUpperCase();
+    if (!trimmedNumber) {
       setErrorMsg('Please enter a Hen ID/Number (e.g. H-05)');
+      return;
+    }
+    if (existingHenNumbers.some((n) => String(n).toUpperCase() === trimmedNumber)) {
+      setErrorMsg(`Hen ID "${trimmedNumber}" already exists in this ledger.`);
       return;
     }
     if (weight <= 0) {
@@ -91,23 +73,30 @@ export default function AddHenModal({ visible, rates, onClose, onSaveHen }) {
       return;
     }
 
-    onSaveHen({
-      id: `h-${Date.now()}`,
-      henNumber: henNumber.trim().toUpperCase(),
-      type,
-      weight: parseFloat(weight.toFixed(3)),
-      rateApplied: activeRate,
-      images: images,
-      image: images.length > 0 ? images[0] : null,
-      notes: notes.trim()
-    });
+    setIsSubmitting(true);
+    try {
+      await Promise.resolve(
+        onSaveHen({
+          id: `h-${Date.now()}`,
+          henNumber: trimmedNumber,
+          type,
+          weight: parseFloat(weight.toFixed(3)),
+          rateApplied: activeRate,
+          images: images,
+          image: images.length > 0 ? images[0] : null,
+          notes: notes.trim()
+        })
+      );
 
-    setHenNumber('');
-    setWeightStr('');
-    setImages([]);
-    setNotes('');
-    setErrorMsg('');
-    onClose();
+      setHenNumber('');
+      setWeightStr('');
+      setImages([]);
+      setNotes('');
+      setErrorMsg('');
+      onClose();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleClose = () => {
@@ -199,25 +188,17 @@ export default function AddHenModal({ visible, rates, onClose, onSaveHen }) {
                   </View>
                 )}
 
-                {/* MULTIPLE HEN IMAGES SECTION */}
+                {/* HEN IMAGES SECTION - CAMERA ONLY */}
                 <Text style={styles.inputLabel}>
                   Hen Images ({images.length} added)
                 </Text>
                 <View style={styles.imageActionRow}>
                   <TouchableOpacity
-                    style={styles.photoPickerBtn}
-                    onPress={handlePickImages}
-                    activeOpacity={0.7}
-                  >
-                    <View style={{flexDirection: 'row', alignItems: 'center', gap: 4}}><Icon2D name="gallery" size={15} color="#2563EB" /><Text style={styles.photoPickerText}>Select Photos</Text></View>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
                     style={[styles.photoPickerBtn, styles.cameraBtn]}
                     onPress={handleTakePhoto}
                     activeOpacity={0.7}
                   >
-                    <View style={{flexDirection: 'row', alignItems: 'center', gap: 4}}><Icon2D name="camera" size={15} color="#2563EB" /><Text style={styles.cameraBtnText}>Camera</Text></View>
+                    <View style={{flexDirection: 'row', alignItems: 'center', gap: 4}}><Icon2D name="camera" size={15} color="#2563EB" /><Text style={styles.cameraBtnText}>Take Photo</Text></View>
                   </TouchableOpacity>
                 </View>
 
@@ -408,27 +389,16 @@ const styles = StyleSheet.create({
     fontWeight: tokens.typography.bold,
   },
   imageActionRow: {
-    flexDirection: 'row',
-    gap: tokens.spacing.sm,
     marginBottom: tokens.spacing.sm,
   },
-  photoPickerBtn: {
-    flex: 1,
+  cameraBtn: {
     backgroundColor: tokens.colors.background,
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
-    paddingVertical: 9,
+    borderWidth: 1.5,
+    borderColor: tokens.colors.primary,
+    paddingVertical: 11,
     borderRadius: tokens.radii.md,
     alignItems: 'center',
-  },
-  photoPickerText: {
-    fontSize: 12,
-    fontWeight: tokens.typography.semibold,
-    color: tokens.colors.textPrimary,
-  },
-  cameraBtn: {
-    borderColor: tokens.colors.primary,
-    backgroundColor: tokens.colors.primaryLight,
+    width: '100%',
   },
   cameraBtnText: {
     fontSize: 12,

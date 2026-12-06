@@ -18,6 +18,7 @@ import UserConfirmationModal from '../components/common/UserConfirmationModal';
 import UserCustomerModal from '../components/customer/UserCustomerModal';
 import UserBatchAddHenModal from '../components/hen/UserBatchAddHenModal';
 import UserPaymentSheet from '../components/payment/UserPaymentSheet';
+import ImagePreviewModal from '../../components/ImagePreviewModal';
 
 export default function UserCustomerDetailsScreen({ customerId, onBack }) {
   const {
@@ -38,6 +39,7 @@ export default function UserCustomerDetailsScreen({ customerId, onBack }) {
   const [isAddHenOpen, setIsAddHenOpen] = useState(false);
   const [isPaymentSheetOpen, setIsPaymentSheetOpen] = useState(false);
   const [henToDelete, setHenToDelete] = useState(null);
+  const [previewImageUri, setPreviewImageUri] = useState(null);
 
   if (!customer) {
     return (
@@ -241,6 +243,7 @@ export default function UserCustomerDetailsScreen({ customerId, onBack }) {
                   key={hen.id}
                   hen={hen}
                   onDelete={() => setHenToDelete(hen)}
+                  onImagePress={(uri) => setPreviewImageUri(uri)}
                 />
               ))}
             </View>
@@ -312,16 +315,20 @@ export default function UserCustomerDetailsScreen({ customerId, onBack }) {
         </View>
       </ScrollView>
 
-      {/* Sticky Bottom Action: Full-Width Blue Pay Button (Prototype Screen 8) */}
-      <View style={styles.stickyPayBar}>
-        <TouchableOpacity
-          style={styles.payBtnFull}
-          onPress={() => setIsPaymentSheetOpen(true)}
-          activeOpacity={0.85}
-        >
-          <Text style={styles.payBtnFullText}>Pay</Text>
-        </TouchableOpacity>
-      </View>
+      {/* Sticky Bottom Action: Full-Width Blue Pay Button when balance is due */}
+      {financials.payableAmount > 0 ? (
+        <View style={styles.stickyPayBar}>
+          <TouchableOpacity
+            style={styles.payBtnFull}
+            onPress={() => setIsPaymentSheetOpen(true)}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.payBtnFullText}>
+              Pay Balance ({formatCurrency(financials.payableAmount)})
+            </Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       {/* Batch Add Hens Modal (Roadmap Section 2: Combined Marga + Margee Batch Flow) */}
       <UserBatchAddHenModal
@@ -358,6 +365,13 @@ export default function UserCustomerDetailsScreen({ customerId, onBack }) {
         isDestructive={true}
         onConfirm={handleConfirmDeleteHen}
         onCancel={() => setHenToDelete(null)}
+      />
+
+      {/* Fullscreen Hen Image Preview */}
+      <ImagePreviewModal
+        visible={Boolean(previewImageUri)}
+        imageUri={previewImageUri}
+        onClose={() => setPreviewImageUri(null)}
       />
     </View>
   );

@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -37,10 +37,12 @@ export default function UserHensScreen({ onSelectCustomer }) {
     return hen.type === typeFilter;
   });
 
-  const handleSaveBatch = (batchHens) => {
-    if (targetCustomerId) {
-      addHensBatchToCustomer(targetCustomerId, batchHens);
+  const handleSaveBatch = (batchHens, selectedCustId) => {
+    const custId = selectedCustId || targetCustomerId;
+    if (custId) {
+      return addHensBatchToCustomer(custId, batchHens);
     }
+    return [];
   };
 
   return (
@@ -132,7 +134,7 @@ export default function UserHensScreen({ onSelectCustomer }) {
               <View style={styles.henInfo}>
                 <View style={styles.tagRow}>
                   <Text style={styles.henTag}>{item.henNumber}</Text>
-                  <UserStatusBadge type={item.type} size="small" />
+                  <UserStatusBadge status={item.type} size="small" />
                 </View>
                 <Text style={styles.customerLink}>Customer: {item.customerName}</Text>
                 <Text style={styles.henWeight}>
@@ -165,8 +167,9 @@ export default function UserHensScreen({ onSelectCustomer }) {
         visible={isAddHenModalOpen}
         onClose={() => setIsAddHenModalOpen(false)}
         customers={customers}
-        selectedCustomerId={targetCustomerId}
-        onSelectCustomer={setTargetCustomerId}
+        initialCustomerId={targetCustomerId}
+        customerName={customers.find(c => c.id === targetCustomerId)?.name || 'Customer'}
+        rates={rates}
         onSaveBatch={handleSaveBatch}
       />
 

@@ -17,6 +17,8 @@ class AuditMiddleware:
 
     def __call__(self, request):
         _thread_locals.request = request
-        response = self.get_response(request)
-        _thread_locals.request = None
+        try:
+            response = self.get_response(request)
+        finally:
+            _thread_locals.request = None
         return response

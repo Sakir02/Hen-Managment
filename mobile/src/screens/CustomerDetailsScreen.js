@@ -19,6 +19,7 @@ import ConfirmationModal from '../components/common/ConfirmationModal';
 import UserBatchAddHenModal from '../user/components/hen/UserBatchAddHenModal';
 import PaymentModal from '../components/PaymentModal';
 import AddCustomerModal from '../components/AddCustomerModal';
+import ImagePreviewModal from '../components/ImagePreviewModal';
 
 export default function CustomerDetailsScreen({ customerId, onBack }) {
   const {
@@ -41,6 +42,7 @@ export default function CustomerDetailsScreen({ customerId, onBack }) {
   const [isPaymentSheetOpen, setIsPaymentSheetOpen] = useState(false);
   const [henToDelete, setHenToDelete] = useState(null);
   const [isDeleteCustomerModalOpen, setIsDeleteCustomerModalOpen] = useState(false);
+  const [previewImageUri, setPreviewImageUri] = useState(null);
 
   if (!customer) {
     return (
@@ -231,6 +233,7 @@ export default function CustomerDetailsScreen({ customerId, onBack }) {
                   key={hen.id}
                   hen={hen}
                   onDelete={() => setHenToDelete(hen)}
+                  onImagePress={(uri) => setPreviewImageUri(uri)}
                 />
               ))}
             </View>
@@ -368,6 +371,13 @@ export default function CustomerDetailsScreen({ customerId, onBack }) {
         isDestructive={true}
         onConfirm={handleConfirmDeleteCustomer}
         onCancel={() => setIsDeleteCustomerModalOpen(false)}
+      />
+
+      {/* Fullscreen Hen Image Preview */}
+      <ImagePreviewModal
+        visible={Boolean(previewImageUri)}
+        imageUri={previewImageUri}
+        onClose={() => setPreviewImageUri(null)}
       />
     </View>
   );

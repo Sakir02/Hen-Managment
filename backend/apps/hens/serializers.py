@@ -1,4 +1,5 @@
 import os
+from django.db import transaction
 from rest_framework import serializers
 from decimal import Decimal
 from .models import Hen, HenImage
@@ -43,34 +44,40 @@ class HenSerializer(FieldPermissionSerializerMixin, serializers.ModelSerializer)
             'created_at',
             'updated_at'
         )
-        read_only_fields = ('id', 'total_amount', 'created_at', 'updated_at')
+        read_only_fields = ('id', 'customer', 'rate_applied', 'total_amount', 'created_at', 'updated_at')
 
     def create(self, validated_data):
         request = self.context.get('request')
-        hen = super().create(validated_data)
-
-        # Handle multiple uploaded image files
+        uploaded_files = []
         if request and hasattr(request, 'FILES'):
             uploaded_files = request.FILES.getlist('images')
             for f in uploaded_files:
                 validate_image_file(f)
-                HenImage.objects.create(hen=hen, image=f)
+
+        with transaction.atomic():
+            hen = super().create(validated_data)
+            created_images = []
+            for f in uploaded_files:
+                created_images.append(HenImage.objects.create(hen=hen, image=f))
 
             # Auto-assign primary thumbnail image if not set
-            if not hen.image and uploaded_files:
-                hen.image = uploaded_files[0]
+            if not hen.image and created_images:
+                hen.image = created_images[0].image
                 hen.save(update_fields=['image'])
 
         return hen
 
     def update(self, instance, validated_data):
         request = self.context.get('request')
-        hen = super().update(instance, validated_data)
-
+        uploaded_files = []
         if request and hasattr(request, 'FILES'):
             uploaded_files = request.FILES.getlist('images')
             for f in uploaded_files:
                 validate_image_file(f)
+
+        with transaction.atomic():
+            hen = super().update(instance, validated_data)
+            for f in uploaded_files:
                 HenImage.objects.create(hen=hen, image=f)
 
         return hen

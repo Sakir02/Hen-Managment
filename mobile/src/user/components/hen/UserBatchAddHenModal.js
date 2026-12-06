@@ -22,6 +22,8 @@ import { formatCurrency } from '../../../utils/calculations';
 export default function UserBatchAddHenModal({
   visible,
   customerName = 'Customer',
+  customers = null,
+  initialCustomerId = null,
   rates,
   onClose,
   onSaveBatch
@@ -31,13 +33,20 @@ export default function UserBatchAddHenModal({
 
   // List of hen cards: { id, type, weight, rateApplied, photoUri, notes }
   const [henCards, setHenCards] = useState([]);
+  const [selectedCustomerId, setSelectedCustomerId] = useState(
+    initialCustomerId || (customers && customers[0]?.id) || null
+  );
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [savedBatchResult, setSavedBatchResult] = useState(null);
 
+  const activeCustomerName =
+    (customers && customers.find(c => c.id === selectedCustomerId)?.name) || customerName;
+
   // Initialize with 1 empty card whenever opened
   useEffect(() => {
     if (visible) {
+      setSelectedCustomerId(initialCustomerId || (customers && customers[0]?.id) || null);
       setHenCards([
         {
           id: `card-${Date.now()}-1`,
@@ -52,7 +61,7 @@ export default function UserBatchAddHenModal({
       setIsSubmitting(false);
       setSavedBatchResult(null);
     }
-  }, [visible, margaRateDefault, margeeRateDefault]);
+  }, [visible, margaRateDefault, margeeRateDefault, initialCustomerId]);
 
   const handleCompleteClose = () => {
     setSavedBatchResult(null);
@@ -201,9 +210,14 @@ export default function UserBatchAddHenModal({
       });
     }
 
+    if (customers && customers.length > 0 && !selectedCustomerId) {
+      setErrorMsg('Please select a customer for this hen batch.');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      const result = await Promise.resolve(onSaveBatch(batchPayload));
+      const result = await Promise.resolve(onSaveBatch(batchPayload, selectedCustomerId));
       if (result && Array.isArray(result) && result.length > 0) {
         setSavedBatchResult(result);
       } else {
@@ -243,7 +257,7 @@ export default function UserBatchAddHenModal({
                 </View>
                 <Text style={styles.resultTitle}>Batch Intake Saved!</Text>
                 <Text style={styles.resultSubtitle}>
-                  Recorded <Text style={styles.highlightBold}>{savedBatchResult.length} hens</Text> for <Text style={styles.customerHighlight}>{customerName}</Text>
+                  Recorded <Text style={styles.highlightBold}>{savedBatchResult.length} hens</Text> for <Text style={styles.customerHighlight}>{activeCustomerName}</Text>
                 </Text>
               </View>
 
@@ -337,7 +351,7 @@ export default function UserBatchAddHenModal({
                 <View style={styles.titleGroup}>
                   <Text style={styles.sheetTitle}>Batch Hen Intake</Text>
                   <Text style={styles.sheetSubtitle}>
-                    Adding hens for <Text style={styles.customerHighlight}>{customerName}</Text>
+                    Adding hens for <Text style={styles.customerHighlight}>{activeCustomerName}</Text>
                   </Text>
                 </View>
                 <TouchableOpacity
@@ -348,6 +362,34 @@ export default function UserBatchAddHenModal({
                   <Icon2D name="close" size={22} color="#64748B" />
                 </TouchableOpacity>
               </View>
+
+              {/* Optional Customer Selector when opened from Dashboard / Global Hens */}
+              {customers && customers.length > 0 ? (
+                <View style={styles.customerPickerWrap}>
+                  <Text style={styles.customerPickerLabel}>SELECT CUSTOMER:</Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.customerPickerRow}
+                  >
+                    {customers.map((c) => {
+                      const active = c.id === selectedCustomerId;
+                      return (
+                        <TouchableOpacity
+                          key={c.id}
+                          style={[styles.customerChip, active && styles.customerChipActive]}
+                          onPress={() => setSelectedCustomerId(c.id)}
+                          activeOpacity={0.75}
+                        >
+                          <Text style={[styles.customerChipText, active && styles.customerChipTextActive]}>
+                            {c.name}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              ) : null}
 
               {/* Mandi Standard Rate Banner */}
               <View style={styles.mandiRatesBar}>
@@ -1244,6 +1286,44 @@ const styles = StyleSheet.create({
   finishBtnText: {
     fontSize: 14,
     fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  customerPickerWrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#F8FAFC',
+    borderBottomWidth: 1,
+    borderBottomColor: userTokens.colors.border,
+  },
+  customerPickerLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: userTokens.colors.textSecondary,
+    letterSpacing: 0.6,
+    marginBottom: 6,
+  },
+  customerPickerRow: {
+    gap: 8,
+    paddingRight: 16,
+  },
+  customerChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: userTokens.colors.border,
+  },
+  customerChipActive: {
+    backgroundColor: userTokens.colors.primary,
+    borderColor: userTokens.colors.primary,
+  },
+  customerChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: userTokens.colors.textPrimary,
+  },
+  customerChipTextActive: {
     color: '#FFFFFF',
   },
 });

@@ -1,13 +1,27 @@
-﻿import React, { createContext, useContext, useState, useMemo } from 'react';
+import React, { createContext, useContext, useState, useMemo, useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   initialCustomers,
   initialRates,
   initialStaffUsers,
   initialRoles,
   initialAuditLogs,
-  initialAdminProfile
+  initialAdminProfile,
+  initialWorkAssignments
 } from '../data/initialData';
 import { calculateCustomerFinancials } from '../utils/calculations';
+
+const STORAGE_KEYS = {
+  WORK_ASSIGNMENTS: 'jv_work_assignments_v1',
+  CHAT_THREADS: 'jv_chat_threads_v1',
+  SETTINGS: 'jv_admin_settings_v1',
+};
+
+const DEFAULT_CHAT_MESSAGES = [
+  { id: 'm1', text: 'Hello! How can I help you today?', sender: 'other', time: '10:24 AM', type: 'text' },
+  { id: 'm2', text: 'Please confirm today’s Marga and Margee standard rates.', sender: 'me', time: '10:26 AM', type: 'text' },
+  { id: 'm3', text: 'Rates are updated. You can continue entering hens on the customer ledger.', sender: 'other', time: '10:27 AM', type: 'text' },
+];
 
 const AdminDataContext = createContext(null);
 
@@ -23,6 +37,30 @@ export function AdminDataProvider({ children }) {
   const [roles, setRoles] = useState(initialRoles);
   const [auditLogs, setAuditLogs] = useState(initialAuditLogs);
   const [adminProfile, setAdminProfile] = useState(initialAdminProfile);
+  const [workAssignments, setWorkAssignments] = useState(initialWorkAssignments);
+  const [chatThreads, setChatThreads] = useState({});
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const [savedTasks, savedChats, savedSettings] = await Promise.all([
+          AsyncStorage.getItem(STORAGE_KEYS.WORK_ASSIGNMENTS),
+          AsyncStorage.getItem(STORAGE_KEYS.CHAT_THREADS),
+          AsyncStorage.getItem(STORAGE_KEYS.SETTINGS),
+        ]);
+        if (!mounted) return;
+        if (savedTasks) setWorkAssignments(JSON.parse(savedTasks));
+        if (savedChats) setChatThreads(JSON.parse(savedChats));
+        if (savedSettings) setAdminProfile(prev => ({ ...prev, ...JSON.parse(savedSettings) }));
+      } catch (e) {
+        // Fallback silently to initial in-memory data
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   // Global Toast notification state (Spec Section 20 & 21)
   const [toast, setToast] = useState({
@@ -59,14 +97,40 @@ export function AdminDataProvider({ children }) {
   };
 
   // ---------------- AUTH ACTIONS ----------------
-  const login = (emailOrPhone, _password) => {
-    const matched = staffUsers.find(
-      u => u.email.toLowerCase() === emailOrPhone.toLowerCase() || u.phone.includes(emailOrPhone)
-    ) || staffUsers[0];
+  const login = (emailOrPhone, passwordOrOtp, authMode = 'password') => {
+    const query = (emailOrPhone || '').trim().toLowerCase();
+    const secret = String(passwordOrOtp || '').trim();
+    if (!query || !secret) {
+      showToast(
+        authMode === 'otp' ? 'Please enter your phone and OTP code.' : 'Please enter valid credentials.',
+        'error'
+      );
+      return false;
+    }
+    if (authMode === 'otp' && secret.length < 4) {
+      showToast('Please enter a valid 4 to 6 digit OTP code.', 'error');
+      return false;
+    }
+    const normalizedDigits = query.replace(/\D/g, '');
+    const matched = staffUsers.find((u) => {
+      const emailMatch = u.email && u.email.toLowerCase() === query;
+      const phoneDigits = (u.phone || '').replace(/\D/g, '');
+      const phoneMatch = normalizedDigits.length >= 6 && phoneDigits.endsWith(normalizedDigits);
+      return emailMatch || phoneMatch;
+    });
+
+    if (!matched) {
+      showToast('Invalid email or phone number.', 'error');
+      return false;
+    }
+    if (matched.status === 'INACTIVE') {
+      showToast('This account is inactive. Contact an Admin.', 'error');
+      return false;
+    }
 
     setCurrentUser(matched);
     showToast(`Welcome back, ${matched.name}!`, 'success');
-    logAudit('LOGIN', 'Admin Session', `Admin session started for ${matched.name}`);
+    logAudit('LOGIN', 'Session', `Session started for ${matched.name} (${matched.role})`);
     return true;
   };
 
@@ -80,12 +144,21 @@ export function AdminDataProvider({ children }) {
 
   // ---------------- CUSTOMER ACTIONS ----------------
   const addCustomer = (customerData) => {
+    const cleanPhone = (customerData.phone || '').trim();
+    const phoneDigits = cleanPhone.replace(/\D/g, '');
+    const duplicate = customers.find(
+      c => phoneDigits && (c.phone || '').replace(/\D/g, '') === phoneDigits
+    );
+    if (duplicate) {
+      showToast(`Customer with phone ${cleanPhone} already exists (${duplicate.name}).`, 'warning');
+      return null;
+    }
+
     const newId = `cust-${Date.now().toString().slice(-4)}`;
     const newRecord = {
       id: newId,
       name: customerData.name.trim(),
-      phone: customerData.phone.trim(),
-      address: customerData.address?.trim() || '',
+      phone: cleanPhone,
       notes: customerData.notes?.trim() || '',
       createdAt: new Date().toISOString(),
       hens: [],
@@ -280,7 +353,7 @@ export function AdminDataProvider({ children }) {
   // ---------------- RATES ACTIONS ----------------
   const updateStandardRates = (newRates) => {
     const role = currentUser?.role?.toLowerCase() || '';
-    if (role && !role.includes('admin') && !role.includes('manager')) {
+    if (!currentUser || !role.includes('admin')) {
       showToast('Unauthorized: Only Admin can update standard Mandi rates.', 'error');
       return false;
     }
@@ -356,19 +429,129 @@ export function AdminDataProvider({ children }) {
     );
   };
 
+  const deleteStaffUser = (userId) => {
+    const target = staffUsers.find(u => u.id === userId);
+    if (!target) return;
+    if (currentUser && target.id === currentUser.id) {
+      showToast('You cannot delete the currently signed-in account.', 'warning');
+      return;
+    }
+    if (target.role === 'Super Admin') {
+      showToast('Super Admin accounts cannot be deleted.', 'warning');
+      return;
+    }
+    setStaffUsers(prev => prev.filter(u => u.id !== userId));
+    logAudit('DELETE', 'Staff Account', `Removed staff account "${target.name}"`);
+    showToast(`Staff member "${target.name}" removed.`, 'warning');
+  };
+
   // ---------------- ROLES & PERMISSIONS ----------------
-  const updateRolePermissions = (roleId, updatedPermissions) => {
+  const updateRolePermissions = (roleId, groupOrPermissions, permId, nextEnabled) => {
     setRoles(prev =>
       prev.map(r => {
         if (r.id === roleId) {
+          let updatedPermissions;
+          if (typeof groupOrPermissions === 'string' && permId !== undefined) {
+            const groupList = r.permissions?.[groupOrPermissions] || [];
+            updatedPermissions = {
+              ...r.permissions,
+              [groupOrPermissions]: groupList.map(p =>
+                p.id === permId ? { ...p, enabled: Boolean(nextEnabled) } : p
+              ),
+            };
+          } else {
+            updatedPermissions = groupOrPermissions;
+          }
           const updated = { ...r, permissions: updatedPermissions };
-          logAudit('SECURITY', 'Role Permissions', `Modified access policy for "${r.name}" (${updatedPermissions.length} rules)`);
+          logAudit('SECURITY', 'Role Permissions', `Modified access policy for "${r.name}"`);
           return updated;
         }
         return r;
       })
     );
     showToast('Role permissions updated & active.', 'success');
+  };
+
+  // ---------------- SETTINGS ----------------
+  const updateSettings = (partialSettings) => {
+    setAdminProfile(prev => {
+      const next = { ...prev, ...partialSettings };
+      AsyncStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(partialSettings)).catch(() => {});
+      return next;
+    });
+    logAudit('UPDATE', 'System Settings', `Updated preferences: ${Object.keys(partialSettings).join(', ')}`);
+    showToast('Preferences saved.', 'success');
+  };
+
+  // ---------------- WORK ASSIGNMENTS / TASKS ----------------
+  const addWorkAssignment = (taskData) => {
+    const assignee = staffUsers.find(u => u.id === taskData.assignedToId);
+    const newTask = {
+      id: `task-${Date.now().toString().slice(-5)}`,
+      title: (taskData.title || '').trim(),
+      description: (taskData.description || '').trim(),
+      category: taskData.category || 'Farm Operations',
+      priority: taskData.priority || 'MEDIUM',
+      status: 'PENDING',
+      assignedToId: taskData.assignedToId || assignee?.id || null,
+      assignedToName: assignee?.name || taskData.assignedToName || 'Unassigned',
+      assignedBy: currentUser?.name || 'Admin',
+      dueDate: taskData.dueDate?.trim() || 'Today',
+      createdAt: new Date().toISOString(),
+    };
+    setWorkAssignments(prev => {
+      const next = [newTask, ...prev];
+      AsyncStorage.setItem(STORAGE_KEYS.WORK_ASSIGNMENTS, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+    logAudit('CREATE', 'Work Assignment', `Assigned "${newTask.title}" to ${newTask.assignedToName}`);
+    showToast(`Task assigned to ${newTask.assignedToName}`, 'success');
+    return newTask;
+  };
+
+  const updateWorkAssignmentStatus = (taskId, nextStatus) => {
+    let taskTitle = '';
+    setWorkAssignments(prev => {
+      const next = prev.map(t => {
+        if (t.id === taskId) {
+          taskTitle = t.title;
+          return { ...t, status: nextStatus, updatedAt: new Date().toISOString() };
+        }
+        return t;
+      });
+      AsyncStorage.setItem(STORAGE_KEYS.WORK_ASSIGNMENTS, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+    if (taskTitle) {
+      logAudit('UPDATE', 'Work Assignment', `Marked "${taskTitle}" as ${nextStatus}`);
+      showToast(`Task marked ${nextStatus.replace('_', ' ')}`, 'success');
+    }
+  };
+
+  const deleteWorkAssignment = (taskId) => {
+    setWorkAssignments(prev => {
+      const next = prev.filter(t => t.id !== taskId);
+      AsyncStorage.setItem(STORAGE_KEYS.WORK_ASSIGNMENTS, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+    showToast('Task removed.', 'warning');
+  };
+
+  // ---------------- PERSISTENT CHAT ----------------
+  const getChatMessages = (threadKey = 'default') => {
+    return chatThreads[threadKey] || DEFAULT_CHAT_MESSAGES;
+  };
+
+  const sendChatMessage = (threadKey = 'default', messageObj) => {
+    setChatThreads(prev => {
+      const existing = prev[threadKey] || DEFAULT_CHAT_MESSAGES;
+      const next = {
+        ...prev,
+        [threadKey]: [...existing, messageObj],
+      };
+      AsyncStorage.setItem(STORAGE_KEYS.CHAT_THREADS, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
   };
 
   // ---------------- METRICS (DYNAMIC AGGREGATION) ----------------
@@ -385,8 +568,8 @@ export function AdminDataProvider({ children }) {
     customers.forEach(customer => {
       const {
         totalHens: hCount,
-        totalWeightKg: wKg,
-        totalBilled: billed,
+        totalWeight: wKg,
+        customerTotal: billed,
         totalPaid: paid,
         payableAmount: due
       } = calculateCustomerFinancials(customer);
@@ -402,6 +585,7 @@ export function AdminDataProvider({ children }) {
         customer.hens.forEach(h => {
           allHens.push({
             ...h,
+            totalPrice: Math.round((parseFloat(h.weight || 0) * parseFloat(h.rateApplied || 0)) * 100) / 100,
             customerId: customer.id,
             customerName: customer.name
           });
@@ -437,13 +621,20 @@ export function AdminDataProvider({ children }) {
       activeStaff: staffUsers.filter(u => u.status === 'ACTIVE').length,
       activeStaffCount: staffUsers.filter(u => u.status === 'ACTIVE').length,
       auditLogCount: auditLogs.length,
+      pendingTasksCount: workAssignments.filter(t => t.status !== 'COMPLETED').length,
     };
-  }, [customers, staffUsers, auditLogs]);
+  }, [customers, staffUsers, auditLogs, workAssignments]);
+
+  const isAdminUser = useMemo(() => {
+    const role = (currentUser?.role || '').toLowerCase();
+    return role.includes('admin') || role.includes('manager');
+  }, [currentUser]);
 
   return (
     <AdminDataContext.Provider
       value={{
         currentUser,
+        isAdminUser,
         portalMode,
         setPortalMode,
         login,
@@ -462,10 +653,19 @@ export function AdminDataProvider({ children }) {
         addStaffUser,
         updateStaffUser,
         toggleStaffStatus,
+        deleteStaffUser,
         roles,
         updateRolePermissions,
         auditLogs,
         adminProfile,
+        updateSettings,
+        workAssignments,
+        addWorkAssignment,
+        updateWorkAssignmentStatus,
+        deleteWorkAssignment,
+        chatThreads,
+        getChatMessages,
+        sendChatMessage,
         systemMetrics,
         toast,
         showToast,

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, TrendingUp, AlertCircle } from 'lucide-react';
 
 export default function RateUpdateModal({
@@ -11,6 +11,15 @@ export default function RateUpdateModal({
   const [margeeRate, setMargeeRate] = useState(currentRates.MARGEE.toString());
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setMargaRate(currentRates.MARGA.toString());
+      setMargeeRate(currentRates.MARGEE.toString());
+      setReason('');
+      setError('');
+    }
+  }, [isOpen, currentRates.MARGA, currentRates.MARGEE]);
 
   if (!isOpen) return null;
 

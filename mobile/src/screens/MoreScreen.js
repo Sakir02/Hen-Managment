@@ -46,6 +46,13 @@ export default function MoreScreen({ onNavigateSubScreen, onLogout, onSwitchToUs
       title: 'ACCESS CONTROL & AUDIT',
       items: [
         {
+          id: 'tasks',
+          title: 'Work Assignments & Tasks',
+          subtitle: `${systemMetrics?.pendingTasksCount || 0} pending staff & worker duties`,
+          icon: 'document',
+          badge: `${systemMetrics?.pendingTasksCount || 0} open`,
+        },
+        {
           id: 'roles',
           title: 'Roles & Permissions',
           subtitle: 'Granular field permissions and role matrix',

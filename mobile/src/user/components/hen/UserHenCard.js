@@ -4,7 +4,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { userTokens } from '../../styles/userTokens';
 import { formatCurrency } from '../../../utils/calculations';
 
-export default function UserHenCard({ hen, onPress, onDelete, onEdit }) {
+export default function UserHenCard({ hen, onPress, onDelete, onEdit, onImagePress }) {
   const cost = Math.round((parseFloat(hen.weight) * parseFloat(hen.rateApplied)) * 100) / 100;
   const isMarga = hen.type === 'MARGA';
 
@@ -17,7 +17,12 @@ export default function UserHenCard({ hen, onPress, onDelete, onEdit }) {
       <View style={styles.leftCol}>
         <View style={styles.badgeRow}>
           {hen.photoUri ? (
-            <Image source={{ uri: hen.photoUri }} style={styles.thumbnail} />
+            <TouchableOpacity
+              onPress={() => (onImagePress ? onImagePress(hen.photoUri) : onPress && onPress(hen))}
+              activeOpacity={0.8}
+            >
+              <Image source={{ uri: hen.photoUri }} style={styles.thumbnail} />
+            </TouchableOpacity>
           ) : null}
           <View style={[styles.typeBadge, isMarga ? styles.margaBadge : styles.margeeBadge]}>
             <Text style={[styles.typeBadgeText, isMarga ? styles.margaText : styles.margeeText]}>

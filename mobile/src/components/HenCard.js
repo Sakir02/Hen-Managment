@@ -6,7 +6,7 @@ import { formatCurrency } from '../utils/calculations';
 export default function HenCard({ hen, onDelete, onImagePress }) {
   const cost = Math.round((hen.weight * hen.rateApplied) * 100) / 100;
   const isMarga = hen.type === 'MARGA';
-  const photos = hen.images || (hen.image ? [hen.image] : []);
+  const photos = hen.images || (hen.image ? [hen.image] : hen.photoUri ? [hen.photoUri] : []);
 
   return (
     <View style={styles.card}>

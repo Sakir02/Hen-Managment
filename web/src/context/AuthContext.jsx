@@ -25,7 +25,20 @@ export function AuthProvider({ children }) {
   };
 
   const loginUser = (phone, otp) => {
-    const user = initialStaffUsers.find(u => u.phone.includes(phone)) || initialStaffUsers[0];
+    const cleanPhone = (phone || '').replace(/\D/g, '');
+    if (!cleanPhone || !otp || String(otp).trim().length < 4) {
+      showToast('Please enter a valid phone number and OTP.', 'error');
+      return false;
+    }
+    const user = initialStaffUsers.find(u => (u.phone || '').replace(/\D/g, '').endsWith(cleanPhone));
+    if (!user) {
+      showToast('No operator account found with this phone number.', 'error');
+      return false;
+    }
+    if (user.status === 'INACTIVE') {
+      showToast('This account is inactive. Contact an Admin.', 'error');
+      return false;
+    }
     setCurrentUser(user);
     setPortal('user');
     showToast(`Welcome back, ${user.name}!`);
@@ -33,7 +46,22 @@ export function AuthProvider({ children }) {
   };
 
   const loginAdmin = (email, password) => {
-    const admin = initialStaffUsers.find(u => u.role.includes('Admin')) || initialStaffUsers[1];
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail || !password || !String(password).trim()) {
+      showToast('Please enter your admin email and password.', 'error');
+      return false;
+    }
+    const admin = initialStaffUsers.find(
+      u => u.email?.toLowerCase() === cleanEmail && u.role.includes('Admin')
+    );
+    if (!admin) {
+      showToast('Invalid admin credentials.', 'error');
+      return false;
+    }
+    if (admin.status === 'INACTIVE') {
+      showToast('This admin account is inactive.', 'error');
+      return false;
+    }
     setCurrentUser(admin);
     setPortal('admin');
     showToast(`Logged into Admin Dashboard as ${admin.name}!`);

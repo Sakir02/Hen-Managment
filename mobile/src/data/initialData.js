@@ -13,6 +13,17 @@ export const initialEnterpriseMetrics = {
 
 export const initialStaffUsers = [
   {
+    id: 'usr-admin',
+    name: 'Sakir Khan',
+    email: 'sakir.khan@henoperations.com',
+    phone: '+91 98999 00001',
+    role: 'Super Admin',
+    status: 'ACTIVE',
+    avatar: 'SK',
+    joinedDate: '01 Jan 2025',
+    permissionsCount: 24
+  },
+  {
     id: 'usr-1',
     name: 'Rahul Kumar',
     email: 'rahul.kumar@henoperations.com',
@@ -449,7 +460,7 @@ export const initialAdminProfile = {
   name: 'Sakir Khan',
   role: 'Super Admin',
   email: 'sakir.khan@henoperations.com',
-  phone: '+91 98765 43210',
+  phone: '+91 98999 00001',
   farmName: 'Al-Farooq Hen Operations & Mandi',
   appVersion: '1.0.0 (Admin Mobile)',
   notificationsEnabled: true,
@@ -458,3 +469,45 @@ export const initialAdminProfile = {
   currency: '₹',
   weightUnit: 'kg'
 };
+
+export const initialWorkAssignments = [
+  {
+    id: 'task-101',
+    title: 'Morning Batch Weighing – Ramesh Poultry',
+    description: 'Weigh and tag 15 Marga & 10 Margee hens with photos before 10:00 AM dispatch.',
+    category: 'Weighing & Intake',
+    priority: 'HIGH',
+    status: 'IN_PROGRESS',
+    assignedToId: 'usr-1',
+    assignedToName: 'Rahul Kumar',
+    assignedBy: 'Sakir Khan',
+    dueDate: 'Today, 10:00 AM',
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'task-102',
+    title: 'Collect Pending Balance – Patel Farm',
+    description: 'Follow up on ₹5,500 due balance via UPI/Cash and issue receipt.',
+    category: 'Payment Collection',
+    priority: 'HIGH',
+    status: 'PENDING',
+    assignedToId: 'usr-3',
+    assignedToName: 'Suresh Kumar',
+    assignedBy: 'Sakir Khan',
+    dueDate: 'Today, 02:00 PM',
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'task-103',
+    title: 'Shed B Feed & Hygiene Check',
+    description: 'Verify morning feed stock and clean weighing scale calibration.',
+    category: 'Farm Operations',
+    priority: 'MEDIUM',
+    status: 'COMPLETED',
+    assignedToId: 'usr-5',
+    assignedToName: 'Amit Singh',
+    assignedBy: 'Mahesh Patel',
+    dueDate: 'Today, 08:30 AM',
+    createdAt: new Date().toISOString()
+  }
+];

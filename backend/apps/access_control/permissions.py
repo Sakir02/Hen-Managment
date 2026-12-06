@@ -5,7 +5,24 @@ def check_user_permission(user, permission_code):
         return False
     if user.is_superuser:
         return True
-    return user.user_roles.filter(role__permissions__code=permission_code).exists()
+    return user.user_roles.filter(
+        role__is_deleted=False,
+        role__permissions__code=permission_code
+    ).exists()
+
+
+class IsAdminRole(permissions.BasePermission):
+    """Strictly restricts access to Admin/Staff users or users with ADMIN role."""
+    def has_permission(self, request, view):
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+        if user.is_superuser or user.is_staff:
+            return True
+        return user.user_roles.filter(
+            role__is_deleted=False,
+            role__code__in=['ADMIN', 'SUPER_ADMIN']
+        ).exists()
 
 class HasDynamicPermission(permissions.BasePermission):
     required_permission = None

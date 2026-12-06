@@ -1,5 +1,5 @@
 @echo off
 cd /d "%~dp0mobile"
-echo Starting Hen Management Mobile App with Cloud Tunnel (Hotspot & 5G compatible)...
-npx expo start --tunnel
+echo Starting Hen Management Mobile App for Expo Go (with Tunnel & Clean Cache)...
+npx expo start --go -c --tunnel
 pause

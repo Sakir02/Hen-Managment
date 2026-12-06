@@ -22,8 +22,6 @@ export default function UserPaymentSheet({
   onClose,
   onSavePayment
 }) {
-  if (!customer || !financials) return null;
-
   const [amountStr, setAmountStr] = useState('');
   const [paymentDate, setPaymentDate] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('UPI / QR'); // 'Cash' | 'UPI / QR' | 'Bank Transfer' | 'Cheque'
@@ -41,6 +39,8 @@ export default function UserPaymentSheet({
       setIsSubmitting(false);
     }
   }, [visible]);
+
+  if (!customer || !financials) return null;
 
   const enteredAmount = parseFloat(amountStr) || 0;
   const remainingAfterPayment = Math.max(0, Math.round((financials.payableAmount - enteredAmount) * 100) / 100);

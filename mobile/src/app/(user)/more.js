@@ -6,7 +6,7 @@ import { useAdminData } from '../../context/AdminDataContext';
 import UserMoreScreen from '../../user/screens/UserMoreScreen';
 
 export default function UserMoreRoute() {
-  const { logout, setPortalMode } = useAdminData();
+  const { logout, setPortalMode, isAdminUser } = useAdminData();
 
   const handleNavigateSubScreen = (subScreen) => {
     if (subScreen === 'payments') {
@@ -19,6 +19,8 @@ export default function UserMoreRoute() {
       router.push('/(user)/help');
     } else if (subScreen === 'chat') {
       router.push('/(user)/chat');
+    } else if (subScreen === 'tasks') {
+      router.push('/(user)/tasks');
     }
   };
 
@@ -42,7 +44,7 @@ export default function UserMoreRoute() {
       <UserMoreScreen
         onNavigateSubScreen={handleNavigateSubScreen}
         onLogout={handleLogout}
-        onSwitchToAdmin={handleSwitchToAdmin}
+        onSwitchToAdmin={isAdminUser ? handleSwitchToAdmin : null}
         onReplayOnboarding={handleReplayOnboarding}
       />
     </View>

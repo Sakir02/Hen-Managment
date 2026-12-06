@@ -19,7 +19,9 @@ export default function AdminDashboardRoute() {
     } else if (tab === 'users') {
       router.push('/(admin)/users');
     } else if (tab === 'more') {
-      if (subScreen === 'rates') router.push('/(admin)/rates');
+      if (subScreen === 'hens') router.push('/(admin)/hens');
+      else if (subScreen === 'tasks') router.push('/(admin)/tasks');
+      else if (subScreen === 'rates') router.push('/(admin)/rates');
       else if (subScreen === 'roles') router.push('/(admin)/roles');
       else if (subScreen === 'audit') router.push('/(admin)/audit');
       else if (subScreen === 'payments') router.push('/(admin)/payments');
@@ -35,10 +37,12 @@ export default function AdminDashboardRoute() {
 
   const handleSaveCustomer = (customerData) => {
     const created = addCustomer(customerData);
+    if (!created) return false;
     setIsCustomerModalOpen(false);
-    if (created && created.id) {
+    if (created.id) {
       router.push(`/(admin)/customers/${created.id}`);
     }
+    return true;
   };
 
   return (
@@ -54,8 +58,8 @@ export default function AdminDashboardRoute() {
         visible={isRateModalOpen}
         onClose={() => setIsRateModalOpen(false)}
         currentRates={rates}
-        onSaveRates={(marga, margee) => {
-          updateStandardRates(marga, margee);
+        onSaveRates={(ratesPayload) => {
+          updateStandardRates(ratesPayload);
           setIsRateModalOpen(false);
         }}
       />
@@ -72,6 +76,6 @@ export default function AdminDashboardRoute() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAF8',
+    backgroundColor: '#F8FAFC',
   },
 });

@@ -12,7 +12,11 @@ class FieldPermissionSerializerMixin:
             return {}
 
         model_name = self.Meta.model.__name__
-        roles = request.user.user_roles.values_list('role_id', flat=True)
+        cache_attr = f'_field_perm_map_{model_name}'
+        if hasattr(request, cache_attr):
+            return getattr(request, cache_attr)
+
+        roles = request.user.user_roles.filter(role__is_deleted=False).values_list('role_id', flat=True)
         rules = FieldPermission.objects.filter(role_id__in=roles, model_name=model_name)
 
         # Merge rules: READ_WRITE > READ_ONLY > HIDDEN
@@ -22,6 +26,7 @@ class FieldPermissionSerializerMixin:
             current = field_map.get(rule.field_name, 'HIDDEN')
             if priority.get(rule.access_level, 0) > priority.get(current, 0):
                 field_map[rule.field_name] = rule.access_level
+        setattr(request, cache_attr, field_map)
         return field_map
 
     def to_representation(self, instance):

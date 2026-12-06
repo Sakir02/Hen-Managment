@@ -1,15 +1,26 @@
-﻿import React from 'react';
+import React, { useEffect } from 'react';
 import { Tabs, router, usePathname } from 'expo-router';
 import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tokens } from '../../styles/tokens';
 import { useAdminData } from '../../context/AdminDataContext';
 import MobileAppBar from '../../components/common/MobileAppBar';
 import Icon2D from '../../components/common/Icon2D';
 
 export default function AdminLayout() {
-  const { currentUser, setPortalMode, systemMetrics } = useAdminData();
+  const { currentUser, isAdminUser, setPortalMode, systemMetrics, showToast } = useAdminData();
   const pathname = usePathname();
+  const insets = useSafeAreaInsets();
+
+  useEffect(() => {
+    if (!currentUser) {
+      router.replace('/(auth)/admin-login');
+    } else if (!isAdminUser) {
+      showToast('Admin Portal requires Admin or Manager permissions.', 'warning');
+      setPortalMode('user');
+      router.replace('/(user)');
+    }
+  }, [currentUser, isAdminUser]);
 
   const getHeaderInfo = () => {
     if (pathname.includes('/customers/') && pathname !== '/(admin)/customers') {
@@ -75,6 +86,13 @@ export default function AdminLayout() {
         showBack: true,
       };
     }
+    if (pathname.includes('/tasks')) {
+      return {
+        title: 'Work Assignments',
+        subtitle: 'Assign & Track Staff Operations',
+        showBack: true,
+      };
+    }
     if (pathname.includes('/customers')) {
       return {
         title: 'Customer Hub',
@@ -98,7 +116,7 @@ export default function AdminLayout() {
         title={headerInfo.title}
         subtitle={headerInfo.subtitle}
         showBack={headerInfo.showBack}
-        onBack={() => router.back()}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/(admin)'))}
         userAvatar={
           currentUser?.name
             ? currentUser.name.split(' ').map((n) => n[0]).join('').slice(0, 2)
@@ -130,11 +148,11 @@ export default function AdminLayout() {
           tabBarActiveTintColor: tokens.colors.primary,
           tabBarInactiveTintColor: tokens.colors.textSecondary,
           tabBarStyle: {
-            height: Platform.OS === 'ios' ? 76 : 64,
+            height: 60 + Math.max(insets.bottom, 8),
             backgroundColor: tokens.colors.surface,
             borderTopWidth: 1,
             borderTopColor: tokens.colors.border,
-            paddingBottom: Platform.OS === 'ios' ? 16 : 8,
+            paddingBottom: Math.max(insets.bottom, 8),
             paddingTop: 8,
             elevation: 8,
           },
@@ -231,6 +249,13 @@ export default function AdminLayout() {
         />
         <Tabs.Screen
           name="chat"
+          options={{
+            href: null,
+            tabBarStyle: { display: 'none' },
+          }}
+        />
+        <Tabs.Screen
+          name="tasks"
           options={{
             href: null,
             tabBarStyle: { display: 'none' },

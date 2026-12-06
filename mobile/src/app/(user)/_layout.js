@@ -1,15 +1,22 @@
-﻿import React from 'react';
+import React, { useEffect } from 'react';
 import { Tabs, router, usePathname } from 'expo-router';
 import { View, Text, StyleSheet, Platform } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { userTokens } from '../../user/styles/userTokens';
 import { useAdminData } from '../../context/AdminDataContext';
 import UserAppBar from '../../user/components/common/UserAppBar';
 import Icon2D from '../../components/common/Icon2D';
 
 export default function UserLayout() {
-  const { currentUser, setPortalMode, systemMetrics } = useAdminData();
+  const { currentUser, isAdminUser, setPortalMode, systemMetrics } = useAdminData();
   const pathname = usePathname();
+  const insets = useSafeAreaInsets();
+
+  useEffect(() => {
+    if (!currentUser) {
+      router.replace('/(auth)/login');
+    }
+  }, [currentUser]);
 
   // Determine top header title and back button based on active route
   const getHeaderInfo = () => {
@@ -45,6 +52,13 @@ export default function UserLayout() {
       return {
         title: 'Private Chat',
         subtitle: 'Bilateral Operator ↔ Admin messaging',
+        showBack: true,
+      };
+    }
+    if (pathname.includes('/tasks')) {
+      return {
+        title: 'My Work Tasks',
+        subtitle: 'Assigned Farm & Weighing Duties',
         showBack: true,
       };
     }
@@ -92,7 +106,7 @@ export default function UserLayout() {
         title={headerInfo.title}
         subtitle={headerInfo.subtitle}
         showBack={headerInfo.showBack}
-        onBack={() => router.back()}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/(user)'))}
         userAvatar={
           currentUser?.name
             ? currentUser.name.split(' ').map((n) => n[0]).join('').slice(0, 2)
@@ -102,10 +116,14 @@ export default function UserLayout() {
         onNotificationPress={() => router.push('/(user)/customers')}
         onProfilePress={() => router.push('/(user)/profile')}
         onChatPress={() => router.push('/(user)/chat')}
-        onTogglePortal={() => {
-          setPortalMode('admin');
-          router.replace('/(admin)');
-        }}
+        onTogglePortal={
+          isAdminUser
+            ? () => {
+                setPortalMode('admin');
+                router.replace('/(admin)');
+              }
+            : null
+        }
       />
 
       {/* Expo Router Bottom Tabs */}
@@ -115,11 +133,11 @@ export default function UserLayout() {
           tabBarActiveTintColor: userTokens.colors.primary,
           tabBarInactiveTintColor: userTokens.colors.textSecondary,
           tabBarStyle: {
-            height: Platform.OS === 'ios' ? 76 : 64,
+            height: 60 + Math.max(insets.bottom, 8),
             backgroundColor: userTokens.colors.surface,
             borderTopWidth: 1,
             borderTopColor: userTokens.colors.border,
-            paddingBottom: Platform.OS === 'ios' ? 16 : 8,
+            paddingBottom: Math.max(insets.bottom, 8),
             paddingTop: 8,
             elevation: 8,
             shadowColor: '#0F172A',
@@ -219,6 +237,13 @@ export default function UserLayout() {
         />
         <Tabs.Screen
           name="help"
+          options={{
+            href: null,
+            tabBarStyle: { display: 'none' },
+          }}
+        />
+        <Tabs.Screen
+          name="tasks"
           options={{
             href: null,
             tabBarStyle: { display: 'none' },

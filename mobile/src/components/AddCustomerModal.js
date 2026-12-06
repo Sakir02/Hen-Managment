@@ -24,6 +24,7 @@ export default function AddCustomerModal({
   const [phone, setPhone] = useState('');
   const [notes, setNotes] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (initialCustomer) {
@@ -36,9 +37,11 @@ export default function AddCustomerModal({
       setNotes('');
     }
     setErrorMsg('');
+    setIsSubmitting(false);
   }, [initialCustomer, visible]);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (isSubmitting) return;
     setErrorMsg('');
     if (!name.trim()) {
       setErrorMsg('Customer or business name is required');
@@ -49,14 +52,22 @@ export default function AddCustomerModal({
       return;
     }
 
-    onSaveCustomer({
-      id: initialCustomer ? initialCustomer.id : undefined,
-      name: name.trim(),
-      phone: phone.trim(),
-      notes: notes.trim(),
-    });
-
-    onClose();
+    setIsSubmitting(true);
+    try {
+      const result = await Promise.resolve(
+        onSaveCustomer({
+          id: initialCustomer ? initialCustomer.id : undefined,
+          name: name.trim(),
+          phone: phone.trim(),
+          notes: notes.trim(),
+        })
+      );
+      if (result !== false && result !== null) {
+        onClose();
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -153,12 +164,13 @@ export default function AddCustomerModal({
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.saveBtn}
+              style={[styles.saveBtn, isSubmitting && { opacity: 0.6 }]}
               onPress={handleSubmit}
+              disabled={isSubmitting}
               activeOpacity={0.8}
             >
               <Text style={styles.saveBtnText}>
-                {initialCustomer ? 'Save Changes' : 'Create Account'}
+                {isSubmitting ? 'Saving...' : initialCustomer ? 'Save Changes' : 'Create Account'}
               </Text>
             </TouchableOpacity>
           </View>

@@ -1,5 +1,7 @@
 from django.db import models
 from django.conf import settings
+from django.core.validators import validate_ipv46_address
+from django.core.exceptions import ValidationError
 
 class AuditLog(models.Model):
     ACTION_CHOICES = (
@@ -41,9 +43,17 @@ class AuditLog(models.Model):
         ip = None
         ua = ""
         if request:
-            ip = request.META.get('HTTP_X_FORWARDED_FOR', request.META.get('REMOTE_ADDR'))
-            if ip and ',' in ip:
-                ip = ip.split(',')[0].strip()
+            raw_ip = request.META.get('HTTP_X_FORWARDED_FOR') or request.META.get('REMOTE_ADDR') or ''
+            if ',' in raw_ip:
+                raw_ip = raw_ip.split(',')[0].strip()
+            else:
+                raw_ip = raw_ip.strip()
+            if raw_ip:
+                try:
+                    validate_ipv46_address(raw_ip)
+                    ip = raw_ip
+                except ValidationError:
+                    ip = None
             ua = request.META.get('HTTP_USER_AGENT', '')
             if not user and hasattr(request, 'user') and request.user.is_authenticated:
                 user = request.user

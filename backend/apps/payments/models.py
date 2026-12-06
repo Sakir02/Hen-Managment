@@ -1,5 +1,7 @@
+from decimal import Decimal
 from django.db import models
 from django.conf import settings
+from django.core.validators import MinValueValidator
 from django.utils import timezone
 from apps.core.models import UUIDBaseModel
 
@@ -9,8 +11,12 @@ class Payment(UUIDBaseModel):
         on_delete=models.CASCADE,
         related_name='payments'
     )
-    amount = models.DecimalField(max_digits=12, decimal_places=2)
-    payment_date = models.DateField(default=timezone.now, db_index=True)
+    amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal('0.01'))],
+    )
+    payment_date = models.DateField(default=timezone.localdate, db_index=True)
     transaction_ref = models.CharField(max_length=100, blank=True)
     notes = models.TextField(blank=True)
     created_by = models.ForeignKey(

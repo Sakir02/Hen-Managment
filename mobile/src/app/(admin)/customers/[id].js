@@ -19,6 +19,6 @@ export default function AdminCustomerDetailsRoute() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAF8',
+    backgroundColor: '#F8FAFC',
   },
 });
