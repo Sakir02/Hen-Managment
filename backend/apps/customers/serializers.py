@@ -1,85 +1,100 @@
 from decimal import Decimal
+from django.db.models import Sum
 from rest_framework import serializers
-from .models import Customer
-from apps.access_control.field_permissions import FieldPermissionSerializerMixin
+from apps.accounts.models import User
+from apps.customers.models import Customer, CustomerAssignment
 
 
-class CustomerSerializer(FieldPermissionSerializerMixin, serializers.ModelSerializer):
-    total_hens = serializers.SerializerMethodField()
-    total_weight = serializers.SerializerMethodField()
+class CustomerAdminSerializer(serializers.ModelSerializer):
     total_billed = serializers.SerializerMethodField()
     total_paid = serializers.SerializerMethodField()
-    payable_amount = serializers.SerializerMethodField()
-    status = serializers.SerializerMethodField()
+    outstanding_balance = serializers.SerializerMethodField()
+    order_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Customer
-        fields = (
-            'id',
-            'name',
-            'phone',
-            'notes',
-            'assigned_to',
-            'total_hens',
-            'total_weight',
-            'total_billed',
-            'total_paid',
-            'payable_amount',
-            'status',
-            'created_at',
-            'updated_at',
-        )
-        read_only_fields = ('id', 'created_at', 'updated_at')
+        fields = [
+            "id",
+            "name",
+            "whatsapp_number",
+            "address",
+            "preference",
+            "credit_limit",
+            "is_active",
+            "total_billed",
+            "total_paid",
+            "outstanding_balance",
+            "order_count",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "id",
+            "total_billed",
+            "total_paid",
+            "outstanding_balance",
+            "order_count",
+            "created_at",
+            "updated_at",
+        ]
 
-    def validate_phone(self, value):
-        cleaned = value.strip()
-        if not cleaned:
-            raise serializers.ValidationError('Phone number is required.')
-        qs = Customer.objects.filter(phone=cleaned)
-        if self.instance:
-            qs = qs.exclude(pk=self.instance.pk)
-        if qs.exists():
-            raise serializers.ValidationError('A customer with this phone number already exists.')
-        return cleaned
+    def _billed(self, obj) -> Decimal:
+        total = sum((b.net_payable for b in obj.bills.all() if b.status != "VOID"), Decimal("0.00"))
+        return total
 
-    def _compute_financials(self, obj):
-        if hasattr(obj, '_cached_financials'):
-            return obj._cached_financials
+    def _paid(self, obj) -> Decimal:
+        total = sum((p.amount for p in obj.payments.all() if not p.is_reversed), Decimal("0.00"))
+        return total
 
-        hens = obj.hens.all()
-        payments = obj.payments.all()
+    def get_total_billed(self, obj) -> str:
+        return str(self._billed(obj).quantize(Decimal("0.01")))
 
-        total_hens = len(hens)
-        total_weight = sum((h.weight for h in hens), Decimal('0.000'))
-        total_billed = sum((h.total_amount for h in hens), Decimal('0.00'))
-        total_paid = sum((p.amount for p in payments), Decimal('0.00'))
-        payable_amount = max(Decimal('0.00'), total_billed - total_paid)
-        status_label = 'SETTLED' if payable_amount <= Decimal('0.00') else 'DUE'
+    def get_total_paid(self, obj) -> str:
+        return str(self._paid(obj).quantize(Decimal("0.01")))
 
-        obj._cached_financials = {
-            'total_hens': total_hens,
-            'total_weight': total_weight,
-            'total_billed': total_billed,
-            'total_paid': total_paid,
-            'payable_amount': payable_amount,
-            'status': status_label,
-        }
-        return obj._cached_financials
+    def get_outstanding_balance(self, obj) -> str:
+        return str((self._billed(obj) - self._paid(obj)).quantize(Decimal("0.01")))
 
-    def get_total_hens(self, obj):
-        return self._compute_financials(obj)['total_hens']
+    def get_order_count(self, obj) -> int:
+        return len(obj.batches.all())
 
-    def get_total_weight(self, obj):
-        return str(self._compute_financials(obj)['total_weight'])
 
-    def get_total_billed(self, obj):
-        return str(self._compute_financials(obj)['total_billed'])
+class CustomerForBatchUserSerializer(serializers.ModelSerializer):
+    """Role-filtered customer representation for cutting staff on assigned batches/customers."""
 
-    def get_total_paid(self, obj):
-        return str(self._compute_financials(obj)['total_paid'])
+    whatsapp_number = serializers.SerializerMethodField()
 
-    def get_payable_amount(self, obj):
-        return str(self._compute_financials(obj)['payable_amount'])
+    class Meta:
+        model = Customer
+        fields = ["id", "name", "address", "preference", "whatsapp_number"]
 
-    def get_status(self, obj):
-        return self._compute_financials(obj)['status']
+    def get_whatsapp_number(self, obj):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if user and (user.is_admin or user.can_view_customer_phone):
+            return obj.whatsapp_number
+        return None
+
+
+class CustomerAssignmentSerializer(serializers.ModelSerializer):
+    customer_detail = CustomerForBatchUserSerializer(source="customer", read_only=True)
+    assigned_user_name = serializers.CharField(source="assigned_user.full_name", read_only=True)
+
+    class Meta:
+        model = CustomerAssignment
+        fields = [
+            "id",
+            "customer",
+            "customer_detail",
+            "assigned_user",
+            "assigned_user_name",
+            "is_active",
+            "notes",
+            "created_at",
+        ]
+        read_only_fields = ["id", "customer_detail", "assigned_user_name", "created_at"]
+
+    def validate_assigned_user(self, value: User) -> User:
+        if not value.is_active or value.role != User.Role.USER:
+            raise serializers.ValidationError("Assignments can only target active cutting staff (USER).")
+        return value

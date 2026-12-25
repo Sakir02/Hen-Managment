@@ -1,53 +1,93 @@
 {
   "expo": {
     "name": "Hen Management",
-    "slug": "mohammad-sakir",
+    "slug": "hen-business-mobile",
+    "scheme": "henbusiness",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "scheme": "henmanagement",
-    "plugins": [
-      "expo-router",
-      [
-        "expo-audio",
-        {
-          "microphonePermission": "Allow Hen Management to record voice messages for private User–Admin chats."
-        }
-      ]
-    ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.sakir24.mobile",
+      "bundleIdentifier": "com.henbusiness.mobile",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false,
-        "NSMicrophoneUsageDescription": "Allow Hen Management to record voice messages for private User–Admin chats."
+        "NSCameraUsageDescription": "Allow Hen Management to use the camera to capture before and after cutting batch photos.",
+        "NSPhotoLibraryUsageDescription": "Allow Hen Management to access your photo library to upload batch evidence and chat images.",
+        "NSMicrophoneUsageDescription": "Allow Hen Management to use the microphone to record voice messages in 1:1 chat.",
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        }
       }
     },
     "android": {
+      "package": "com.henbusiness.mobile",
+      "versionCode": 1,
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "READ_MEDIA_IMAGES",
+        "READ_EXTERNAL_STORAGE",
+        "INTERNET",
+        "ACCESS_NETWORK_STATE"
+      ],
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#2563EB",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      },
-      "permissions": [
-        "android.permission.RECORD_AUDIO",
-        "android.permission.MODIFY_AUDIO_SETTINGS",
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
-      ],
-      "package": "com.sakir24.mobile"
+      }
     },
     "web": {
-      "favicon": "./assets/favicon.png",
-      "bundler": "metro"
+      "favicon": "./assets/favicon.png"
     },
-    "extra": {
-      "eas": {
-        "projectId": "5c6866fc-7ea1-4d9a-87ef-c1d6bad0eb16"
-      },
-      "router": {}
-    }
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Hen Management to access your photos to upload batch evidence and chat images.",
+          "cameraPermission": "Allow Hen Management to use the camera to capture before and after cutting batch photos."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow Hen Management to use the microphone to record voice messages in 1:1 chat."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      [
+        "expo-status-bar",
+        {
+          "style": "dark",
+          "backgroundColor": "#FFFFFF"
+        }
+      ],
+      [
+        "expo-navigation-bar",
+        {
+          "backgroundColor": "#FFFFFF",
+          "style": "dark"
+        }
+      ],
+      "expo-font",
+      "expo-asset",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#F8FAFC"
+        }
+      ]
+    ]
   }
 }

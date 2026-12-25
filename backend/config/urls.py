@@ -1,17 +1,17 @@
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import include, path
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
-    path('api/auth/', include('apps.authentication.urls')),
-    path('api/', include('apps.customers.urls')),
-    path('api/', include('apps.hens.urls')),
-    path('api/', include('apps.payments.urls')),
-    path('api/', include('apps.rates.urls')),
-    path('api/acl/', include('apps.access_control.urls')),
-    path('api/', include('apps.audit.urls')),
+    path("admin/", admin.site.urls),
+    path("api/v1/", include("apps.accounts.urls")),
+    path("api/v1/", include("apps.customers.urls")),
+    path("api/v1/", include("apps.purchases.urls")),
+    path("api/v1/", include("apps.batches.urls")),
+    path("api/v1/", include("apps.billing.urls")),
+    path("api/v1/", include("apps.notifications.urls")),
+    path("api/v1/", include("apps.chat.urls")),
 ]
 
 if settings.DEBUG:
